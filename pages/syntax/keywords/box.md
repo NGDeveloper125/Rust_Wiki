@@ -41,6 +41,36 @@ remains reserved, keeping the door open for some future heap-construction
 syntax, but there is no active nightly implementation using it today,
 unlike [`become`](become.md) or [`gen`](gen.md).
 
+Rust 1.100 finished the job on the pattern side. The grammar used to parse
+`box n` and then reject it behind a feature gate, which left the door open on
+nightly; now it is gone from the language outright and the error says so, with
+no feature to turn it back on:
+
+```
+// On 1.99 and earlier:
+//   error[E0658]: box pattern syntax is experimental
+//
+// On 1.100 and later:
+//   error: `box` patterns have been removed (feature `box_patterns`)
+//
+// let b: Box<i32> = Box::new(5);
+// match b {
+//     box n => println!("{n}"),
+// }
+
+fn main() {
+    // What to write instead: Box derefs, so the pattern goes through `*`.
+    let b: Box<i32> = Box::new(5);
+    match *b {
+        n => assert_eq!(n, 5),
+    }
+
+    // Or bind by reference and let deref coercion do the work.
+    let text: Box<String> = Box::new("hi".to_string());
+    assert_eq!(text.len(), 2);
+}
+```
+
 ## Usage examples
 
 ### Using the raw-identifier escape hatch
