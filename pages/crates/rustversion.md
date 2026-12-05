@@ -272,9 +272,13 @@ fn on_stable() -> bool {
 
 assert!(on_stable());
 
-// With an argument it is that one release and nothing else.
-assert_eq!(rustversion::cfg!(stable(1.96)), true);
-assert_eq!(rustversion::cfg!(stable(1.95)), false);
+// With an argument it is that one release and nothing else -- an equality
+// test, not a bound. Asserting against the release you happen to be on
+// would make this example expire, so compare the two forms instead:
+// `stable(1.0)` is false on every compiler but 1.0 itself, while the
+// matching bound is true on all of them.
+assert_eq!(rustversion::cfg!(stable(1.0)), false);
+assert_eq!(rustversion::cfg!(since(1.0)), true);
 ```
 
 **When to use it:** bare `stable` to exclude pre-release toolchains — for
@@ -364,8 +368,18 @@ fn released() -> bool {
 
 assert!(released());
 
-// All: a closed range.
-assert_eq!(rustversion::cfg!(all(since(1.70), before(1.99))), true);
+// All: a closed range. The bounds here are deliberately ones no release
+// will cross, because a window pinned to the current version stops being
+// true the moment the compiler moves past it.
+//
+// Note the upper bound is 1.999 and not 2.0: the version must be a real
+// rustc release number, and anything outside the 1.x line is rejected at
+// compile time with "expected rustc release number, like 1.31".
+assert_eq!(rustversion::cfg!(all(since(1.0), before(1.999))), true);
+assert_eq!(rustversion::cfg!(all(since(1.0), before(1.1))), false);
+
+// True only on a release channel, which is what this site's examples are
+// checked against.
 assert_eq!(rustversion::cfg!(any(nightly, beta)), false);
 ```
 
