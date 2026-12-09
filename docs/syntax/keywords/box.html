@@ -1038,31 +1038,10 @@ syntax, but there is no active nightly implementation using it today,
 unlike <a href="../../syntax/keywords/become.html"><code>become</code></a> or <a href="../../syntax/keywords/gen.html"><code>gen</code></a>.</p>
 <p>Rust 1.100 finished the job on the pattern side. The grammar used to parse
 <code>box n</code> and then reject it behind a feature gate, which left the door open on
-nightly; now it is gone from the language outright and the error says so, with
-no feature to turn it back on:</p>
-<pre><code class="rust-hl"><span class="tok-comment">// On 1.99 and earlier:</span>
-<span class="tok-comment">//   error[E0658]: box pattern syntax is experimental</span>
-<span class="tok-comment">//</span>
-<span class="tok-comment">// On 1.100 and later:</span>
-<span class="tok-comment">//   error: `box` patterns have been removed (feature `box_patterns`)</span>
-<span class="tok-comment">//</span>
-<span class="tok-comment">// let b: Box&lt;i32&gt; = Box::new(5);</span>
-<span class="tok-comment">// match b {</span>
-<span class="tok-comment">//     box n =&gt; println!(&quot;{n}&quot;),</span>
-<span class="tok-comment">// }</span>
-
-<span class="tok-keyword">fn</span> <span class="tok-fn-def">main</span><span class="tok-punct">(</span><span class="tok-punct">)</span> <span class="tok-punct">{</span>
-    <span class="tok-comment">// What to write instead: Box derefs, so the pattern goes through `*`.</span>
-    <span class="tok-keyword">let</span> <span class="tok-variable">b</span><span class="tok-punct">:</span> <span class="tok-type">Box</span><span class="tok-punct">&lt;</span><span class="tok-type">i32</span><span class="tok-punct">&gt;</span> <span class="tok-punct">=</span> <span class="tok-type">Box</span><span class="tok-punct">::</span><span class="tok-call-assoc">new</span><span class="tok-punct">(</span><span class="tok-number">5</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
-    <span class="tok-keyword">match</span> <span class="tok-punct">*</span><span class="tok-variable">b</span> <span class="tok-punct">{</span>
-        <span class="tok-variable">n</span> <span class="tok-punct">=&gt;</span> <span class="tok-macro">assert_eq!</span><span class="tok-punct">(</span><span class="tok-variable">n</span><span class="tok-punct">,</span> <span class="tok-number">5</span><span class="tok-punct">)</span><span class="tok-punct">,</span>
-    <span class="tok-punct">}</span>
-
-    <span class="tok-comment">// Or bind by reference and let deref coercion do the work.</span>
-    <span class="tok-keyword">let</span> <span class="tok-variable">text</span><span class="tok-punct">:</span> <span class="tok-type">Box</span><span class="tok-punct">&lt;</span><span class="tok-type">String</span><span class="tok-punct">&gt;</span> <span class="tok-punct">=</span> <span class="tok-type">Box</span><span class="tok-punct">::</span><span class="tok-call-assoc">new</span><span class="tok-punct">(</span><span class="tok-string">&quot;hi&quot;</span><span class="tok-punct">.</span><span class="tok-call-method">to_string</span><span class="tok-punct">(</span><span class="tok-punct">)</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
-    <span class="tok-macro">assert_eq!</span><span class="tok-punct">(</span><span class="tok-variable">text</span><span class="tok-punct">.</span><span class="tok-call-method">len</span><span class="tok-punct">(</span><span class="tok-punct">)</span><span class="tok-punct">,</span> <span class="tok-number">2</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
-<span class="tok-punct">}</span>
-</code></pre>
+nightly; now it is gone from the language outright. The message changed with
+it, from <code>error[E0658]: box pattern syntax is experimental</code> on 1.99 and earlier
+to <code>error: box patterns have been removed (feature box_patterns)</code> from 1.100 on
+— and there is no longer a feature to turn it back on.</p>
 
       </section>
 
@@ -1094,6 +1073,23 @@ for when reaching for <code>Box</code> is the right call in the first place; the
 now-removed <code>box_syntax</code> experiment was specifically about making that
 elision a guarantee rather than an optimizer best-effort, which remains
 unresolved design space rather than a feature in progress today.</p>
+
+          </div>
+        <div class="card">
+            <h3 class="scenario-title">Matching through a `Box` instead of a `box` pattern</h3>
+            <p>A <code>box n</code> pattern would have destructured the allocation in place. Since 1.100
+it is not syntax at all, so the pattern goes through a deref — which is what
+the feature would have been sugar for anyway.</p>
+<pre><code class="rust-hl"><span class="tok-keyword">let</span> <span class="tok-variable">b</span><span class="tok-punct">:</span> <span class="tok-type">Box</span><span class="tok-punct">&lt;</span><span class="tok-type">i32</span><span class="tok-punct">&gt;</span> <span class="tok-punct">=</span> <span class="tok-type">Box</span><span class="tok-punct">::</span><span class="tok-call-assoc">new</span><span class="tok-punct">(</span><span class="tok-number">5</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
+
+<span class="tok-keyword">match</span> <span class="tok-punct">*</span><span class="tok-variable">b</span> <span class="tok-punct">{</span>                    <span class="tok-comment tok-anno">// &lt;- deref first, then match the value</span>
+    <span class="tok-variable">n</span> <span class="tok-punct">=&gt;</span> <span class="tok-macro">assert_eq!</span><span class="tok-punct">(</span><span class="tok-variable">n</span><span class="tok-punct">,</span> <span class="tok-number">5</span><span class="tok-punct">)</span><span class="tok-punct">,</span>
+<span class="tok-punct">}</span>
+
+<span class="tok-comment">// Or lean on deref coercion and never mention the box.</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">text</span><span class="tok-punct">:</span> <span class="tok-type">Box</span><span class="tok-punct">&lt;</span><span class="tok-type">String</span><span class="tok-punct">&gt;</span> <span class="tok-punct">=</span> <span class="tok-type">Box</span><span class="tok-punct">::</span><span class="tok-call-assoc">new</span><span class="tok-punct">(</span><span class="tok-string">&quot;hi&quot;</span><span class="tok-punct">.</span><span class="tok-call-method">to_string</span><span class="tok-punct">(</span><span class="tok-punct">)</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
+<span class="tok-macro">assert_eq!</span><span class="tok-punct">(</span><span class="tok-variable">text</span><span class="tok-punct">.</span><span class="tok-call-method">len</span><span class="tok-punct">(</span><span class="tok-punct">)</span><span class="tok-punct">,</span> <span class="tok-number">2</span><span class="tok-punct">)</span><span class="tok-punct">;</span>
+</code></pre>
 
           </div>
         </div>
