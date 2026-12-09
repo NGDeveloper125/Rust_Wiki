@@ -41,6 +41,13 @@ remains reserved, keeping the door open for some future heap-construction
 syntax, but there is no active nightly implementation using it today,
 unlike [`become`](become.md) or [`gen`](gen.md).
 
+Rust 1.100 finished the job on the pattern side. The grammar used to parse
+`box n` and then reject it behind a feature gate, which left the door open on
+nightly; now it is gone from the language outright. The message changed with
+it, from `error[E0658]: box pattern syntax is experimental` on 1.99 and earlier
+to `error: box patterns have been removed (feature box_patterns)` from 1.100 on
+— and there is no longer a feature to turn it back on.
+
 ## Usage examples
 
 ### Using the raw-identifier escape hatch
@@ -71,6 +78,24 @@ for when reaching for `Box` is the right call in the first place; the
 now-removed `box_syntax` experiment was specifically about making that
 elision a guarantee rather than an optimizer best-effort, which remains
 unresolved design space rather than a feature in progress today.
+
+### Matching through a `Box` instead of a `box` pattern
+
+A `box n` pattern would have destructured the allocation in place. Since 1.100
+it is not syntax at all, so the pattern goes through a deref — which is what
+the feature would have been sugar for anyway.
+
+```
+let b: Box<i32> = Box::new(5);
+
+match *b {                    // <- deref first, then match the value
+    n => assert_eq!(n, 5),
+}
+
+// Or lean on deref coercion and never mention the box.
+let text: Box<String> = Box::new("hi".to_string());
+assert_eq!(text.len(), 2);
+```
 
 ## Explanation (Embedded)
 
